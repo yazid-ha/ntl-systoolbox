@@ -1,0 +1,26 @@
+[
+    {
+        "ip": "192.168.10.10",
+        "os": "Windows Server",
+        "version": "2022",
+        "status": "Supporté"
+    },
+    {
+        "ip": "192.168.10.21",
+        "os": "Ubuntu",
+        "version": "24.04",
+        "status": "Supporté"
+    },
+    {
+        "ip": "192.168.10.40",
+        "os": "Ubuntu",
+        "version": "18.04",
+        "status": "EOL"
+    },
+    {
+        "ip": "192.168.10.50",
+        "os": "Ubuntu",
+        "version": "24.04",
+        "status": "Supporté"
+    }
+]

@@ -1,0 +1,5 @@
+ip,os,version,status
+192.168.10.10,Windows Server,2022,Supporté
+192.168.10.21,Ubuntu,24.04,Supporté
+192.168.10.40,Ubuntu,18.04,EOL
+192.168.10.50,Ubuntu,24.04,Supporté
