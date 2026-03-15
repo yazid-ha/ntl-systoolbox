@@ -1,73 +1,63 @@
 import subprocess
 import socket
-
+from src.ntltoolbox.config import load_config
+from src.ntltoolbox.modules.eol_data import check_eol_status
 from src.ntltoolbox.modules.os_detect import detect_linux_version
-from src.ntltoolbox.modules.eol_data import EOL_DATABASE
-from src.ntltoolbox.modules.hosts import LINUX_HOSTS
-
-
-def ping(ip):
-    try:
-        result = subprocess.run(
-            ["ping", "-c", "1", "-W", "1", ip],
-            stdout=subprocess.DEVNULL
-        )
-        return result.returncode == 0
-    except:
-        return False
-
-
-def check_port(ip, port):
-    try:
-        sock = socket.socket()
-        sock.settimeout(1)
-        sock.connect((ip, port))
-        sock.close()
-        return True
-    except:
-        return False
 
 
 def scan_network():
-
-    base_ip = "192.168.10."
+    config = load_config()
+    network = config["network_range"]
 
     print("\nScan du réseau en cours...\n")
 
-    for i in range(1, 254):
+    cmd = ["nmap", "-sn", network]
+    result = subprocess.run(cmd, capture_output=True, text=True)
 
-        ip = base_ip + str(i)
+    hosts = []
 
-        if ping(ip):
+    for line in result.stdout.splitlines():
+        if "Nmap scan report for" in line:
+            raw = line.split()[-1]
+            ip = raw.strip("()")
+            hosts.append(ip)
 
-            # Contrôleur de domaine
-            if ip == "192.168.10.10":
-                print(f"Machine active: {ip} → Windows probable → Supporté")
-                continue
+    local_ip = socket.gethostbyname(socket.gethostname())
 
-            # Linux via SSH
-            if check_port(ip, 22):
+    for ip in hosts:
+        if ip == local_ip:
+            continue
 
-                host_info = LINUX_HOSTS.get(ip)
+        os_name = detect_os(ip, config)
+        status = check_eol_status(os_name)
 
-                if host_info:
+        print(f"Machine active: {ip} → {os_name} → {status}")
 
-                    try:
-                        version = detect_linux_version(
-                            ip,
-                            host_info["username"],
-                            host_info["password"]
-                        )
 
-                        status = EOL_DATABASE.get(version, "Inconnu")
+def detect_os(ip, config):
+    cmd = ["nmap", "-O", ip]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    output = result.stdout
 
-                        print(f"Machine active: {ip} → Ubuntu {version} → {status}")
+    if "Windows" in output:
+        return "Windows"
 
-                    except Exception as e:
-                        print(f"Machine active: {ip} → Linux détecté → erreur SSH")
+    if "Linux" in output:
+        linux_hosts = config.get("linux_hosts", {})
 
-                else:
-                    print(f"Machine active: {ip} → Linux détecté → accès inconnu")
+        if ip in linux_hosts:
+            host_conf = linux_hosts[ip]
 
-            else:
-                print(f"Machine active: {ip} → Machine active mais SSH fermé")
+            try:
+                version = detect_linux_version(
+                    ip,
+                    host_conf["username"],
+                    host_conf["password"]
+                )
+                return f"Ubuntu {version}"
+            except Exception:
+                return "Linux"
+
+        return "Linux"
+
+    return "Inconnu"
