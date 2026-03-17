@@ -20,8 +20,3 @@ windows_hosts:
     username: "administrateur@ntl.local"
     password: "ROOTroot2025@"
 
-hostnames:
-  192.168.10.10: DC01
-  192.168.10.21: WMS-DB
-  192.168.10.40: IPBX-VM
-  192.168.10.50: SUPER-01

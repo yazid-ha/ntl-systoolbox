@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from src.ntltoolbox.modules.diagnostic import run_diagnostic
@@ -13,7 +14,23 @@ from src.ntltoolbox.config import load_config
 from src.ntltoolbox.exit_codes import OK, WARNING, CRITICAL
 
 
-def run_safe(function, *args):
+def ensure_root() -> None:
+    """
+    Sous Linux/macOS, relance le programme avec sudo en mode module.
+    Sous Windows, ne fait rien.
+    """
+    if os.name == "nt":
+        return
+
+    if hasattr(os, "geteuid") and os.geteuid() != 0:
+        print("Relancement avec privilèges sudo...\n")
+        os.execvp(
+            "sudo",
+            ["sudo", sys.executable, "-m", "src.ntltoolbox", *sys.argv[1:]]
+        )
+
+
+def run_safe(function, *args) -> int:
     try:
         function(*args)
         return OK
@@ -23,11 +40,13 @@ def run_safe(function, *args):
         return WARNING
 
     except Exception as e:
-        print("\nErreur :", str(e))
+        print(f"\nErreur : {e}")
         return CRITICAL
 
 
 def run_menu() -> int:
+    ensure_root()
+
     while True:
         print("\n===== NTL-SysToolbox =====")
         print("1) Diagnostic infrastructure")
@@ -45,28 +64,31 @@ def run_menu() -> int:
             return OK
 
         elif choice == "1":
-            return run_safe(run_diagnostic)
+            code = run_safe(run_diagnostic)
 
         elif choice == "2":
-            return run_safe(backup_wms)
+            code = run_safe(backup_wms)
 
         elif choice == "3":
-            return run_safe(export_table_csv)
+            code = run_safe(export_table_csv)
 
         elif choice == "4":
             config = load_config()
-            return run_safe(run_obsolescence_scan, config["network_range"])
+            code = run_safe(run_obsolescence_scan, config["network_range"])
 
         elif choice == "5":
             file_path = input("Chemin du fichier CSV à analyser: ").strip()
-            return run_safe(audit_csv, file_path)
+            code = run_safe(audit_csv, file_path)
 
         elif choice == "6":
-            return run_safe(generate_latest_report)
+            code = run_safe(generate_latest_report)
 
         else:
             print("Choix invalide.")
-            return WARNING
+            code = WARNING
+
+        print(f"\nCode retour : {code}")
+        input("\nAppuie sur Entrée pour revenir au menu...")
 
 
 def main() -> int:
@@ -118,6 +140,7 @@ def main() -> int:
         return run_safe(export_table_csv)
 
     elif args.command == "scan":
+        ensure_root()
         network = args.network
         if not network:
             config = load_config()
@@ -133,8 +156,7 @@ def main() -> int:
     elif args.command == "report":
         return run_safe(generate_latest_report)
 
-    else:
-        return WARNING
+    return WARNING
 
 
 if __name__ == "__main__":
